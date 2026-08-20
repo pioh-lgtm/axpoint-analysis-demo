@@ -91,7 +91,7 @@ const STATUS_LABEL: Record<string, string> = {
   pending: "분류 대기",
   processing: "분류 중",
   failed: "분류 실패",
-  unclassified: "미분류",
+  unclassified: "기타", // AI가 유형을 확신하지 못한 서류 — 사용자가 자료 편집에서 유형·레벨을 고른다
   split: "양식집 · 페이지별 분류", // 묶음 PDF — 페이지가 개별 파일로 분할되어 각각 분류된다
 };
 
@@ -117,11 +117,6 @@ function FileCell({ f }: { f: FileRow }) {
           {f.digitalLevel != null && (
             <span className="flex-none rounded-[var(--radius-xs)] bg-surface-3 px-1.5 py-0.5 text-[11px] font-semibold text-ink-3">
               {DIGITAL_LEVELS[`L${f.digitalLevel}`] ?? `L${f.digitalLevel}`}
-            </span>
-          )}
-          {f.hitlStatus === "needed" && (
-            <span className="flex-none rounded-[var(--radius-xs)] bg-[var(--bg-warning-weak)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--fg-warning)]">
-              확인 요청
             </span>
           )}
           {f.supersededBy !== null && (

@@ -1494,7 +1494,7 @@ export function ReportDocument({
           <tr key={`${f.name}-${i}`}>
             <td style={{ ...tdMono, textAlign: "right", fontSize: 11, color: MUTED }}>{i + 1}</td>
             <td style={{ ...td, fontSize: 11.5, wordBreak: "break-all" }}>{f.name}</td>
-            <td style={{ ...td, fontSize: 11, color: SECONDARY }}>{f.docTypeName ?? "미분류"}</td>
+            <td style={{ ...td, fontSize: 11, color: SECONDARY }}>{f.docTypeName ?? "기타"}</td>
             <td style={{ ...td, fontSize: 11, color: SECONDARY }}>
               {f.digitalLevel != null ? (LEVEL_LABEL[f.digitalLevel] ?? `L${f.digitalLevel}`) : "—"}
             </td>

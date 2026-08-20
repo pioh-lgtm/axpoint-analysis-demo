@@ -288,11 +288,6 @@ export function FileEditBoard({
                           새 문서
                         </span>
                       )}
-                      {r.file.hitlStatus === "needed" && (
-                        <span className="flex-none rounded-[var(--radius-xs)] bg-[var(--bg-warning-weak)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--fg-warning)]">
-                          확인 요청
-                        </span>
-                      )}
                     </span>
 
                     {/* 문서 유형 — 영역별 optgroup. 고르면 영역이 자동으로 따라온다 */}
@@ -316,7 +311,7 @@ export function FileEditBoard({
                       aria-label={`${r.file.name} 문서 유형`}
                       className="w-full rounded-[var(--radius-xs)] border border-line bg-surface px-1.5 py-1.5 [font:var(--text-caption)] text-ink-2"
                     >
-                      <option value="">{r.isNew ? "자동 분류" : "미분류"}</option>
+                      <option value="">{r.isNew ? "자동 분류" : "기타"}</option>
                       {groups.map((g) => (
                         <optgroup key={g.id} label={g.name}>
                           {g.docTypes.map((t) => (
