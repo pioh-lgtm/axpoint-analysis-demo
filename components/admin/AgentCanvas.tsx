@@ -38,6 +38,8 @@ export type GraphNode = {
   label?: string;
   promptKey?: string;
   tools?: string[];
+  /** 이 노드에 허용된 도구 — 패널은 이 목록만 그린다. 없으면 레지스트리 전체 */
+  allowedTools?: string[];
   maxSteps?: number;
   outputSchema?: Record<string, unknown>;
   impl?: string;
