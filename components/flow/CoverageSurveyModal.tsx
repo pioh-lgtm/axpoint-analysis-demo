@@ -110,7 +110,8 @@ export function CoverageSurveyModal({
       /* post는 이미 나온 결과를 갈아끼워야 하므로 재분석한다.
          pre는 이 응답을 안고 첫 분석이 도므로 여기서 돌리지 않는다 — 재분석이 사라지는 지점 */
       if (!pre) {
-        await api(`/api/assessments/${assessmentId}/submit`, { method: "POST" });
+        /* 부분 재실행(2026-08-21) — 설문 문항만 다시 채점하고 점수·글만 다시 만든다. 업로드 문항 판정은 그대로 */
+        await api(`/api/assessments/${assessmentId}/submit`, { method: "POST", body: JSON.stringify({ mode: "survey" }) });
         const outcome = await waitForJudge(assessmentId);
         if (outcome === "failed") throw new Error("재분석에 실패했어요.");
         if (outcome === "timeout")
