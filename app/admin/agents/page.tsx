@@ -103,6 +103,8 @@ export default function AdminAgentsPage() {
   const [recommended, setRecommended] = useState<Record<string, string>>({});
   /** 실행 시 자동 부착되는 정책 문구 전문 — 패널 배지 클릭 시 보여준다 */
   const [policyTexts, setPolicyTexts] = useState<Record<string, { label: string; text: string }>>({});
+  /** 발행 대기 초안 — 저장은 초안, '발행'이 활성화하며 리비전을 남긴다 (Phase 3) */
+  const [pending, setPending] = useState<{ key: string; draftVersion: number; activeVersion: number }[]>([]);
   const [logs, setLogs] = useState<LogRow[] | null>(null);
   const [logTotal, setLogTotal] = useState(0);
   const [logFilter, setLogFilter] = useState<LogFilterState>({ status: "", node: "", q: "", range: "all" });
@@ -141,6 +143,9 @@ export default function AdminAgentsPage() {
         setRecommended(res.recommended ?? {});
         setPolicyTexts(res.policyTexts ?? {});
       })
+      .catch(() => {});
+    api<{ items: { key: string; draftVersion: number; activeVersion: number }[] }>("/api/admin/publish/pending")
+      .then((res) => setPending(res.items ?? []))
       .catch(() => {});
   }, []);
   useEffect(load, [load]);
@@ -271,6 +276,33 @@ export default function AdminAgentsPage() {
         {tabButton("graph", "그래프")}
         {tabButton("logs", "실행 로그")}
       </div>
+      {/* 발행 — 초안(저장됐지만 비활성)을 한 번에 활성화하고 리비전을 남긴다. 진단은 완료 시 이 리비전을 들고 간다 */}
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 8, marginLeft: 12, marginBottom: 12, verticalAlign: "top" }}>
+        <Button
+          variant={pending.length ? "primary" : "secondary"}
+          size="sm"
+          onClick={() => {
+            const note = window.prompt(
+              pending.length
+                ? `초안 ${pending.length}건(${pending.map((p) => p.key).join(", ")})을 발행합니다. 무엇을 바꿨는지 한 줄:`
+                : "바뀐 초안이 없습니다. 현재 조합으로 리비전만 남깁니다. 메모:",
+              "",
+            );
+            if (note === null) return;
+            void run(
+              () => api("/api/admin/publish", { method: "POST", body: JSON.stringify({ note }) }),
+              pending.length ? `초안 ${pending.length}건을 발행했어요` : "리비전을 남겼어요",
+            );
+          }}
+        >
+          발행{pending.length ? ` (초안 ${pending.length})` : ""}
+        </Button>
+        {pending.length > 0 && (
+          <span style={{ font: "var(--text-caption)", color: "var(--fg-tertiary)" }}>
+            미발행: {pending.map((p) => `${p.key} v${p.draftVersion}`).join(" · ")}
+          </span>
+        )}
+      </span>
 
       {error && (
         <p role="alert" style={{ margin: "0 0 12px", font: "var(--text-caption)", color: "var(--fg-danger)" }}>

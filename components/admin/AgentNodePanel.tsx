@@ -35,6 +35,8 @@ export type PanelPrompt = {
   system: string;
   usingDefault: boolean;
   activeVersion: number | null;
+  /** 발행 대기 초안 — 저장은 초안, 운영 반영은 상단 '발행' (Phase 3) */
+  draftVersion?: number | null;
   versions: { version: number; isActive: boolean; createdAt: string }[];
   provider: string;
   model: string;
@@ -213,7 +215,7 @@ export function AgentNodePanel({ prompt, node, graph, tools, toolMeta, flow, pro
 
   const savePrompt = () => {
     setConfirmSave(false);
-    void run(() => api(`/api/admin/prompts/${prompt.key}`, { method: "PUT", body: JSON.stringify({ system: systemDraft, notation: notationDraft }) }), "지시문을 새 버전으로 저장했어요");
+    void run(() => api(`/api/admin/prompts/${prompt.key}`, { method: "PUT", body: JSON.stringify({ system: systemDraft, notation: notationDraft }) }), "초안으로 저장했어요 — 운영 반영은 상단 '발행'에서");
   };
 
   /** 노드 속성(도구·상한·스키마) 저장 — 새 버전 저장 후 발행. 허용 목록 밖 도구는 서버가 막는다 */
@@ -272,6 +274,7 @@ export function AgentNodePanel({ prompt, node, graph, tools, toolMeta, flow, pro
             )}
             {prompt.usingDefault ? <Badge tone="outline">코드 기본값</Badge> : <Badge tone="success">v{prompt.activeVersion} 사용 중</Badge>}
             {isModified && <Badge tone="warning" title="코드 기본값(v0)과 다른 지시문으로 운영 중">수정됨</Badge>}
+            {prompt.draftVersion != null && <Badge tone="accent" title="저장됐지만 아직 발행되지 않은 초안 — 상단 '발행'으로 운영에 반영">초안 v{prompt.draftVersion} 미발행</Badge>}
           </div>
           <p style={{ margin: "6px 0 0", ...cap }}>{prompt.desc}</p>
         </div>
@@ -403,7 +406,7 @@ export function AgentNodePanel({ prompt, node, graph, tools, toolMeta, flow, pro
 
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
               {confirmSave ? (() => { const { added, removed } = diffCounts(diffLines(prompt.system, systemDraft)); return (<><span style={cap}>추가 {added}줄 · 삭제 {removed}줄</span><Button variant="secondary" size="sm" disabled={busy} onClick={savePrompt}>저장 확정</Button></>); })() : (
-                <Button variant="secondary" size="sm" disabled={busy || !dirty || systemDraft.trim().length < 10} onClick={() => setConfirmSave(true)}>지시문 저장</Button>
+                <Button variant="secondary" size="sm" disabled={busy || !dirty || systemDraft.trim().length < 10} onClick={() => setConfirmSave(true)}>초안 저장</Button>
               )}
               <Button variant="ghost" size="sm" disabled={busy || !dirty} onClick={() => { setSystemDraft(prompt.system); setNotationDraft(prompt.notation ?? ""); setConfirmSave(false); }}>편집 취소</Button>
               <span title="한글 위주 근사치 — 글자 수 ÷ 2.5" style={{ marginLeft: "auto", ...cap, ...mono }}>{systemDraft.length.toLocaleString("ko-KR")}자 · 약 {Math.round(systemDraft.length / 2.5).toLocaleString("ko-KR")}토큰</span>
