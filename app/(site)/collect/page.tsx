@@ -154,6 +154,9 @@ export default function CollectPage() {
   /** 자료 편집 칸반 보드 팝업 */
   const [editOpen, setEditOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  /** 업무 흐름 그림 생성 중 (Q5) — 그림이 다 만들어지기 전엔 '진단 결과 보기'를 누를 수 없다.
+      차트가 알려 준다; 차트가 접혀 내려가면 풀린다(서버가 제출 시 안전망으로 한 번 더 만든다) */
+  const [wfPending, setWfPending] = useState(false);
   /** 자료 부족 경고 — 필수 서류가 하나도 없을 때 */
   const [shortage, setShortage] = useState<{ filled: number; total: number } | null>(null);
   /* 부족 문서 목록 복사 버튼 피드백 (v4-2) */
@@ -405,7 +408,7 @@ export default function CollectPage() {
   };
 
   const requestSubmit = async () => {
-    if (!assessmentId || submitting) return;
+    if (!assessmentId || submitting || wfPending) return;
     /* 여기가 로그인 경계다 (v6-4) — 자료 분류까지는 익명 세션으로 왔고,
        결과를 만들려면 결과를 담을 계정이 있어야 한다. 로그인·가입에 성공하면
        서버가 지금까지의 진단을 그 계정으로 옮기고(auth.ts onLinkAccount) 그대로 이어진다. */
@@ -927,7 +930,11 @@ export default function CollectPage() {
       {files && <DigitalLevelSection files={files} />}
 
       {/* ── 워크플로우 — 8대 영역 표준 워크플로우 + 이 기업 문서 보유 현황 (실데이터) ── */}
-      <WorkflowSection companyName={companyInput.trim()} assessmentId={assessmentId} />
+      <WorkflowSection
+        companyName={companyInput.trim()}
+        assessmentId={assessmentId}
+        onSynthPending={setWfPending}
+      />
 
       {error && (
         <p style={{ margin: "24px 0 0", font: "var(--text-caption)", color: "var(--fg-danger, #d4380d)" }}>
@@ -993,12 +1000,17 @@ export default function CollectPage() {
         <Button
           variant="primary"
           size="lg"
-          disabled={(classifying && !classifyStuck) || submitting}
+          disabled={(classifying && !classifyStuck) || submitting || wfPending}
           onClick={requestSubmit}
         >
           진단 결과 보기
           <Icons.arrow size={17} />
         </Button>
+        {wfPending && !classifying && (
+          <p className="m-0 [font:var(--text-caption)] text-ink-4">
+            업무 흐름 그림을 만드는 중이에요. 끝나면 진단 결과를 볼 수 있어요.
+          </p>
+        )}
         {classifying && (
           <p className="m-0 [font:var(--text-caption)] text-ink-4">
             {classifyStuck

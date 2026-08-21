@@ -13,9 +13,12 @@ import { WorkflowChart } from "@/components/flow/WorkflowChart";
 export function WorkflowSection({
   companyName,
   assessmentId,
+  onSynthPending,
 }: {
   companyName?: string;
   assessmentId: string;
+  /** 그림 생성 중 여부 — 부모가 '진단 결과 보기'를 잠그는 데 쓴다 (Q5) */
+  onSynthPending?: (pending: boolean) => void;
 }) {
   const [open, setOpen] = useState(true);
 
@@ -55,7 +58,7 @@ export function WorkflowSection({
             </span>
             표준 대비 업무 순서·보유 문서
           </div>
-          <WorkflowChart assessmentId={assessmentId} editable />
+          <WorkflowChart assessmentId={assessmentId} editable onSynthPending={onSynthPending} />
         </div>
       )}
     </section>

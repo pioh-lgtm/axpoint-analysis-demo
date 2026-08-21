@@ -840,11 +840,14 @@ export function WorkflowChart({
   assessmentId,
   editable = false,
   onBottlenecks,
+  onSynthPending,
 }: {
   assessmentId: string;
   editable?: boolean;
   /** 기록 끊김(병목) 수가 계산되면 부모에 알린다 — 결과 화면의 여정 요약이 이 수치를 쓴다 */
   onBottlenecks?: (count: number) => void;
+  /** 업무 흐름 그림이 아직 만들어지는 중인지 부모에 알린다 — 정리 화면이 이 동안 '진단 결과 보기'를 잠근다 (Q5) */
+  onSynthPending?: (pending: boolean) => void;
 }) {
   const [stages, setStages] = useState<ChartStage[] | null>(null);
   const [connections, setConnections] = useState<Connection[] | null>(null);
@@ -925,6 +928,15 @@ export function WorkflowChart({
       .catch(() => setConnections([]))
       .finally(() => setLinking(false));
   }, [stages, connections, synthesized, assessmentId, load]);
+
+  /* 그림 준비 중 — 목록을 아직 못 받았거나, 받았는데 합성도 과거 연결도 없어 위 효과가 만드는 동안.
+     목록 자체가 비면(요청 실패 포함) 기다릴 게 없으니 준비 중이 아니다 — 제출 시 서버가 한 번 더 만든다 */
+  const synthPending =
+    stages === null || (stages.length > 0 && synthesized === null && connections === null);
+  useEffect(() => {
+    onSynthPending?.(synthPending);
+    return () => onSynthPending?.(false);
+  }, [synthPending, onSynthPending]);
 
   /* 합성 모드(v9) — 합성 그래프가 있고 노드가 있으면 그것이 회사 워크플로우다 */
   const synthMode = synthesized !== null && synthesized.nodes.length > 0;
