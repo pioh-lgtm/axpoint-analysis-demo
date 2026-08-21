@@ -219,6 +219,10 @@ type MainData = {
   /** 비용·호출 오버레이가 켜졌고 이 노드에 실행 기록이 있을 때만 */
   stat?: NodeStat;
   statDays?: number;
+  /** 매달린 서브 지시문 수 — 기본 접힘, 메인을 누르거나 토글로 펼친다 (Phase 5-5) */
+  subCount: number;
+  expanded: boolean;
+  onToggle?: () => void;
 };
 
 function MainNode({ data }: NodeProps) {
@@ -312,10 +316,66 @@ function MainNode({ data }: NodeProps) {
         ) : (
           <span>단일 호출 · 자료 {d.useCount}</span>
         )}
+        {d.subCount > 0 && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              d.onToggle?.();
+            }}
+            aria-expanded={d.expanded}
+            title={d.expanded ? "서브 지시문 접기" : "서브 지시문 펼치기"}
+            style={{
+              padding: "0 6px",
+              border: `1px solid ${d.tone}55`,
+              borderRadius: 999,
+              background: d.expanded ? `${d.tone}14` : "transparent",
+              color: d.tone,
+              font: "11px/1.6 var(--font-sans)",
+              cursor: "pointer",
+            }}
+          >
+            서브 {d.subCount} {d.expanded ? "▴" : "▾"}
+          </button>
+        )}
         <span style={{ marginLeft: "auto", font: "11px/1.4 var(--font-mono)", color: "var(--fg-quaternary)" }}>
           {d.version}
         </span>
       </div>
+    </div>
+  );
+}
+
+/** 단계 밴드 — 같은 열(진단 순서)의 메인·서브를 감싸는 배경. 클릭·드래그 대상이 아니다 */
+type BandData = { title: string; width: number; height: number };
+function BandNode({ data }: NodeProps) {
+  const d = data as unknown as BandData;
+  return (
+    <div
+      style={{
+        width: d.width,
+        height: d.height,
+        borderRadius: 16,
+        border: "1px dashed var(--line-default)",
+        background: "var(--bg-secondary)",
+        opacity: 0.7,
+        pointerEvents: "none",
+        position: "relative",
+      }}
+    >
+      <span
+        style={{
+          position: "absolute",
+          left: 12,
+          top: 8,
+          font: "var(--text-caption)",
+          fontWeight: 700,
+          color: "var(--fg-tertiary)",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {d.title}
+      </span>
     </div>
   );
 }
@@ -449,7 +509,7 @@ function PillNode({ data }: NodeProps) {
   );
 }
 
-const nodeTypes = { main: MainNode, sub: SubNode, pill: PillNode };
+const nodeTypes = { main: MainNode, sub: SubNode, pill: PillNode, band: BandNode };
 
 /* ── 캔버스 안 고정 범례 ─────────────────────────────────────────────
    선 종류가 곧 이 그림의 문법이라, 문장 대신 실제 선과 같은 색·모양의 샘플로 보여 준다.
@@ -611,6 +671,14 @@ export function AgentCanvas({
   const [showStats, setShowStats] = useState(false);
   const [statDays, setStatDays] = useState<7 | 30>(7);
   const [statCache, setStatCache] = useState<Record<number, Map<string, NodeStat>>>({});
+  /* 서브 지시문은 기본 접힘 — 메인을 누르거나 토글로 펼친다. 선택된 서브가 있는 메인은 항상 펼친다 (Phase 5-5) */
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const openMains = useMemo(() => {
+    const s = new Set(expanded);
+    const owner = flow.find((m) => m.subs.some((x) => x.key === selectedKey));
+    if (owner) s.add(owner.key);
+    return s;
+  }, [expanded, flow, selectedKey]);
 
   useEffect(() => {
     if (!showStats || statCache[statDays]) return;
@@ -674,7 +742,9 @@ export function AgentCanvas({
 
     /* 열은 진단 순서(깊이), 같은 열의 메인은 자기 무리 높이만큼 세로로 쌓는다.
        판정에서 갈라지는 서사·추천·검증이 한 열에 나란히 서야 '여기서 셋으로 갈라진다'가 보인다 */
-    const subsOf = (m: FlowMain) => m.subs.filter((s) => byKey.has(s.key));
+    const allSubsOf = (m: FlowMain) => m.subs.filter((s) => byKey.has(s.key));
+    /* 접힌 메인은 서브를 그리지 않는다 — 그만큼 무리 높이가 줄어 전체가 한 화면에 들어온다 */
+    const subsOf = (m: FlowMain) => (openMains.has(m.key) ? allSubsOf(m) : []);
     const clusterBottom = (m: FlowMain) =>
       bodyH(m.key, m.uses, MAIN_H) +
       subsOf(m).reduce(
@@ -693,6 +763,20 @@ export function AgentCanvas({
 
     const out: Node[] = [];
     const links: Edge[] = [];
+
+    /* 단계 밴드 — 같은 열(진단 순서)의 메인·서브를 배경 상자로 묶는다. 먼저 넣어 뒤에 깔린다 */
+    for (const [d, bottom] of [...colCursor.entries()].sort((a, b) => a[0] - b[0])) {
+      const marks = ordered.filter((m) => (depth.get(m.key) ?? 0) === d).map((m) => m.mark).join(" · ");
+      out.push({
+        id: `band::${d}`,
+        type: "band",
+        position: { x: d * COL_W - 16, y: -34 },
+        draggable: false,
+        selectable: false,
+        zIndex: -1,
+        data: { title: `${d + 1}단계 · ${marks}`, width: MAIN_W + LANE + 32, height: bottom - ROW_GAP + 34 + 12 } satisfies BandData as unknown as Record<string, unknown>,
+      });
+    }
 
     /** 카드에 매달리는 알약들 — 위=외부 API(점선·파랑), 아래=도구·자료(점선·회색) */
     const attachPills = (key: string, uses: string[] | undefined, x: number, y: number, cardH: number) => {
@@ -775,6 +859,15 @@ export function AgentCanvas({
           selected: selectedKey === m.key,
           stat: stats?.get(m.key),
           statDays,
+          subCount: allSubsOf(m).length,
+          expanded: openMains.has(m.key),
+          onToggle: () =>
+            setExpanded((prev) => {
+              const next = new Set(prev);
+              if (next.has(m.key)) next.delete(m.key);
+              else next.add(m.key);
+              return next;
+            }),
         } satisfies MainData as unknown as Record<string, unknown>,
       });
       attachPills(m.key, m.uses, x, y, MAIN_H);
@@ -844,7 +937,7 @@ export function AgentCanvas({
     }
 
     return { nodes: out, edges: links };
-  }, [graph, prompts, flow, toolMeta, selectedKey, stats, statDays]);
+  }, [graph, prompts, flow, toolMeta, selectedKey, stats, statDays, openMains]);
 
   return (
     <div style={{ height, borderRadius: "var(--radius-xl)", overflow: "hidden" }}>
@@ -854,6 +947,8 @@ export function AgentCanvas({
         nodeTypes={nodeTypes}
         onNodeClick={(_e, node) => {
           if (node.type === "main" || node.type === "sub") onSelect(node.id.replace("p::", ""));
+          // 메인을 누르면 그 아래 서브도 펼친다 — 접기는 카드 안 토글로
+          if (node.type === "main") setExpanded((prev) => new Set(prev).add(node.id.replace("p::", "")));
         }}
         fitView
         minZoom={0.25}
